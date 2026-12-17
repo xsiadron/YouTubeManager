@@ -6,16 +6,16 @@ See YouTube's exact volume. An always-visible slider with percentages, 1% steps 
 
 ## Description
 
-Know exactly how loud it is.
+Your YouTube volume, upgraded.
 
-• Exact volume in %, always visible in the player
-• 1% steps with the arrow keys or mouse wheel
-• Glass or Classic: frosted or solid player controls
-• Any slider width, with a live preview
+• Exact volume in percent, with a slider that's always visible
+• 1% steps with ↑ ↓ or the mouse wheel, without breaking typing in search or comments
+• Glass player controls: buttons and menus blur the video, so text stays readable
+• Prefer solid controls? Switch to Classic in one click, and pick any slider width
 
-No account, no ads, no data collected.
+No account, no ads, no data collected. Open source.
 
-Not affiliated with YouTube or Google.
+YouTube Manager is an independent extension and is not affiliated with, endorsed or sponsored by YouTube or Google.
 
 ## Assets (in out/)
 
