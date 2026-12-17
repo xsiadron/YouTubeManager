@@ -12,11 +12,13 @@ A Chrome extension that puts an always-visible volume slider with exact percenta
 
 ## Installation
 
-### Manual
+### From GitHub
 
-1. Download or clone this repository
+1. Download `youtube-manager-<version>.zip` from the latest release and unzip it
 2. Open `chrome://extensions/` and enable "Developer mode"
-3. Click "Load unpacked" and select the `extension` folder
+3. Click "Load unpacked" and select the unzipped folder
+
+Or clone this repository and load its root folder.
 
 An unpacked build shows a green DEV badge in the popup.
 

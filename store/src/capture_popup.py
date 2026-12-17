@@ -1,7 +1,7 @@
 """Screenshot the real extension popup: python capture_popup.py out.png [width] [thumb] [dev|nodev] [glass|classic]"""
 import pathlib, sys, tempfile, time
 from playwright.sync_api import sync_playwright
-EXT = str(pathlib.Path(__file__).resolve().parents[2] / "extension")
+EXT = str(pathlib.Path(__file__).resolve().parents[2])
 width = int(sys.argv[2]) if len(sys.argv) > 2 else 120
 thumb = sys.argv[3] if len(sys.argv) > 3 else "circle"
 keep_dev = len(sys.argv) > 4 and sys.argv[4] == "dev"

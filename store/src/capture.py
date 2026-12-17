@@ -4,7 +4,7 @@ Writes <prefix>.png (full page) and <prefix>-bar.png (player controls)."""
 import json, pathlib, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
-EXT = str(pathlib.Path(__file__).resolve().parents[2] / "extension")
+EXT = str(pathlib.Path(__file__).resolve().parents[2])
 mode, prefix = sys.argv[1], sys.argv[2]
 W, H, DPR = (int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5])) if len(sys.argv) > 5 else (1440, 900, 2)
 VIDEO = sys.argv[6] if len(sys.argv) > 6 else "fHI8X4OXluQ"
