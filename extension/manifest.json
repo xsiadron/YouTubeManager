@@ -1,8 +1,8 @@
 {
     "manifest_version": 3,
     "name": "YouTube Manager",
-    "version": "1.3.5",
-    "description": "Add fine‑grained (1%) volume control with hover‑activated text readout and arrow‑key adjustments directly in YouTube’s player.",
+    "version": "1.4.0",
+    "description": "An always-visible YouTube volume slider with exact percentages and 1% steps.",
     "action": {
         "default_popup": "popup.html",
         "default_icon": {
@@ -22,17 +22,36 @@
                 "*://www.youtube.com/*"
             ],
             "js": [
+                "settings.js"
+            ],
+            "run_at": "document_start",
+            "css": [
+                "player-style.css"
+            ]
+        },
+        {
+            "matches": [
+                "*://www.youtube.com/*"
+            ],
+            "js": [
                 "index.js"
             ],
-            "run_at": "document_end"
+            "run_at": "document_end",
+            "world": "MAIN"
         }
     ],
-    "host_permissions": [
-        "https://www.youtube.com/*"
-    ],
     "permissions": [
-        "activeTab",
-        "scripting",
         "storage"
+    ],
+    "minimum_chrome_version": "111",
+    "web_accessible_resources": [
+        {
+            "resources": [
+                "icon.png"
+            ],
+            "matches": [
+                "*://www.youtube.com/*"
+            ]
+        }
     ]
 }

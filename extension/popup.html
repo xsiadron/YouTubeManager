@@ -7,137 +7,88 @@
     </head>
     <body>
         <div class="popup-header">
-            <img src="icon.png" alt="YouTube Manager Icon" class="popup-logo" />
+            <img src="icon.png" alt="" class="popup-logo" />
             <span class="popup-title">YouTube Manager</span>
+            <span
+                id="dev-badge"
+                class="dev-badge"
+                title="Unpacked development build, not the Chrome Web Store version"
+                hidden
+                >DEV</span
+            >
         </div>
         <div class="divider"></div>
-        <div class="container">
-            <h2 class="section-title">Custom Volume Slider Width</h2>
-            <div class="slider-container">
-                <input
-                    type="range"
-                    id="width-slider"
-                    min="10"
-                    max="100"
-                    step="1"
-                />
-                <span id="width-label">100%</span>
-            </div>
-            <div class="slider-container" style="margin-top: 10px">
-                <label
-                    for="min-width-input"
-                    style="color: #bdbdbd; font-size: 13px; width: 120px"
-                    >Min width (px):</label
-                >
-                <input
-                    type="number"
-                    id="min-width-input"
-                    min="200"
-                    max="500"
-                    step="1"
-                    style="width: 70px"
-                />
-                <span style="color: #888; font-size: 12px; margin-left: 8px"
-                    >(range 200–500)</span
-                >
-            </div>
-            <div
-                class="slider-container"
-                style="
-                    margin-top: 10px;
-                    align-items: center;
-                    justify-content: flex-start;
-                "
-            >
-                <label
-                    for="slider-style-select"
-                    style="
-                        color: #bdbdbd;
-                        font-size: 13px;
-                        width: 120px;
-                        text-align: left;
-                    "
-                    >Slider style:</label
-                >
-                <div style="display: flex; gap: 12px; align-items: center">
-                    <button
-                        id="slider-style-circle"
-                        type="button"
-                        class="slider-style-btn"
-                        title="Circle"
-                    >
-                        <span
-                            class="slider-style-icon slider-style-icon-circle"
-                        ></span>
-                    </button>
-                    <button
-                        id="slider-style-line"
-                        type="button"
-                        class="slider-style-btn"
-                        title="Line"
-                    >
-                        <span
-                            class="slider-style-icon slider-style-icon-line"
-                        ></span>
-                    </button>
+
+        <section class="section">
+            <fieldset class="field style-field">
+                <legend class="section-title">Player style</legend>
+                <div class="style-options">
+                    <label class="style-option">
+                        <input type="radio" name="playerStyle" value="glass" />
+                        <span class="style-card style-card-glass" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <span class="style-name">Glass</span>
+                    </label>
+                    <label class="style-option">
+                        <input type="radio" name="playerStyle" value="classic" />
+                        <span class="style-card style-card-classic" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <span class="style-name">Classic</span>
+                    </label>
                 </div>
+                <p class="hint">Glass blurs the video behind buttons and menus. Classic makes them solid.</p>
+            </fieldset>
+        </section>
+
+        <section class="section">
+            <h2 class="section-title">Volume slider</h2>
+
+            <div id="preview" class="preview" aria-hidden="true">
+                <span class="pv-play"></span>
+                <span class="pv-pill">
+                    <span class="pv-icon"></span>
+                    <span id="pv-volume" class="pv-volume">
+                        <span class="pv-track"><span class="pv-fill"></span><span class="pv-thumb"></span></span>
+                        <span class="pv-label">35%</span>
+                    </span>
+                </span>
+                <span class="pv-time">1:21 / 3:23</span>
             </div>
-            <div class="footer-note">
-                Adjust the width of your custom YouTube volume slider.<br />Changes
-                apply instantly to all open YouTube tabs.
+
+            <div class="field">
+                <div class="field-head">
+                    <label for="width-input">Width</label>
+                    <span class="field-value">
+                        <input type="number" id="width-number" min="40" max="600" step="1" aria-label="Width in pixels" title="Type any width from 40 to 600 px" />
+                        px
+                    </span>
+                </div>
+                <input type="range" id="width-input" class="range" min="60" max="300" step="10" />
             </div>
-        </div>
-        <div
-            class="popup-footer"
-            style="
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-end;
-            "
-        >
-            <div
-                style="
-                    display: flex;
-                    flex-direction: column;
-                    align-items: flex-start;
-                "
-            >
-                <span
-                    class="footer-year"
-                    style="
-                        color: #888;
-                        font-size: 11px;
-                        line-height: 1;
-                        margin-top: 2px;
-                    "
-                    >©2025</span
-                >
+
+            <fieldset class="field thumb-field">
+                <legend>Handle</legend>
+                <div class="segmented">
+                    <label>
+                        <input type="radio" name="thumb" value="circle" />
+                        <span><i class="ico-circle"></i>Circle</span>
+                    </label>
+                    <label>
+                        <input type="radio" name="thumb" value="line" />
+                        <span><i class="ico-line"></i>Line</span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <p class="hint"><kbd>↑</kbd><kbd>↓</kbd> or the mouse wheel over the slider: volume by 1%. Changes apply instantly.</p>
+        </section>
+
+        <div class="popup-footer">
+            <div class="footer-left">
+                <span id="footer-year" class="footer-year">©</span>
                 <span class="footer-brand">YouTube Manager</span>
             </div>
-            <div
-                style="
-                    display: flex;
-                    flex-direction: column;
-                    align-items: flex-end;
-                "
-            >
-                <span
-                    class="footer-version"
-                    style="
-                        color: #888;
-                        font-size: 11px;
-                        line-height: 1;
-                        margin-bottom: 2px;
-                    "
-                    >v1.3.1</span
-                >
-                <a
-                    href="https://xsiadron.com/"
-                    class="footer-link"
-                    target="_blank"
-                    rel="noopener"
-                    >xsiadron.com</a
-                >
+            <div class="footer-right">
+                <span id="footer-version" class="footer-version"></span>
+                <a href="https://xsiadron.com/" class="footer-link" target="_blank" rel="noopener">xsiadron.com</a>
             </div>
         </div>
         <script src="popup.js"></script>

@@ -1,36 +1,29 @@
 # YouTube Manager
 
-A Chrome extension that enhances the YouTube experience by adding volume percentages, improving slider responsiveness, and making YouTube feel better.
+A Chrome extension that puts an always-visible volume slider with exact percentages into YouTube's player.
 
 ## Features
 
--   **Volume Percentage Display**: Shows the current volume level as a percentage next to the volume slider
--   **Enhanced Player Controls**: Improves the responsiveness and visibility of YouTube's player controls
+-   **Always-visible slider** inside YouTube's volume pill, with the volume as a percentage
+-   **1% steps** with ↑/↓ (while the player is in use) or the mouse wheel over the slider; typing in search or comments is never affected
+-   **Glass or Classic**: frosted buttons and menus that blur the video behind them (default), or solid ones; a one-time notice explains the switch
+-   **Your width and handle**: drag or type any width from 40 to 600 px and pick a circle or line handle, with a live preview
+-   **Fits small players**: the slider gives space back so the time and buttons never overlap
 
 ## Installation
 
-### From Chrome Web Store (Coming Soon)
-
-1. Visit the Chrome Web Store (link to be added)
-2. Click "Add to Chrome"
-3. Confirm the installation
-
-### Manual Installation
+### Manual
 
 1. Download or clone this repository
-2. Open Chrome and go to `chrome://extensions/`
-3. Enable "Developer mode" in the top-right corner
-4. Click "Load unpacked" and select the downloaded folder
-5. The extension should now be installed and active
+2. Open `chrome://extensions/` and enable "Developer mode"
+3. Click "Load unpacked" and select the `extension` folder
 
-## Usage
-
-The extension works automatically when you visit YouTube. The volume percentage will be displayed next to the volume slider whenever you adjust the volume.
+An unpacked build shows a green DEV badge in the popup.
 
 ## Privacy
 
-This extension does not collect any user data. It only interacts with YouTube's interface to provide enhanced functionality.
+The extension only runs on youtube.com, stores your settings locally and collects no data.
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+MIT

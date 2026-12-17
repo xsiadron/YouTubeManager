@@ -1,447 +1,290 @@
+// YouTube Manager: an always-visible 1% volume slider with a percentage,
+// placed inside YouTube's own volume pill. Runs in the page ("MAIN" world)
+// so it can call the player's own setVolume/getVolume.
 (function () {
-    const STEP = 0.01;
-    const STORAGE_KEY = 'yt-manager-slider-width';
-    const MIN_WIDTH_KEY = 'yt-manager-slider-min-width';
-    const SLIDER_STYLE_KEY = 'yt-manager-slider-style';
+    "use strict";
 
-    async function loadSliderWidth() {
-        return new Promise((resolve) => {
-            try {
-                if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                    chrome.storage.local.get([STORAGE_KEY], (result) => {
-                        if (chrome.runtime && chrome.runtime.lastError) {
-                            resolve(100);
-                            return;
-                        }
-                        let saved = result[STORAGE_KEY];
-                        if (saved !== undefined && !isNaN(saved)) {
-                            saved = parseInt(saved, 10);
-                        } else {
-                            saved = 100;
-                        }
-                        resolve((!isNaN(saved) && saved >= 0 && saved <= 100) ? saved : 100);
-                    });
-                } else {
-                    let saved = localStorage.getItem(STORAGE_KEY);
-                    if (saved !== null && !isNaN(saved)) {
-                        saved = parseInt(saved, 10);
-                    } else {
-                        saved = 100;
-                    }
-                    resolve((!isNaN(saved) && saved >= 0 && saved <= 100) ? saved : 100);
-                }
-            } catch (e) {
-                resolve(100);
-            }
-        });
+    const WIDTH_KEY = "sliderWidth";
+    const THUMB_KEY = "thumbStyle";
+    const DEFAULTS = { [WIDTH_KEY]: 120, [THUMB_KEY]: "circle" };
+    const MIN_WIDTH = 40;
+    const MAX_WIDTH = 600;
+    const STEP = 1; // percent
+
+    const settings = { ...DEFAULTS };
+
+    const clampWidth = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(n))) : DEFAULTS[WIDTH_KEY];
+    };
+    const cleanThumb = (v) => (v === "line" ? "line" : "circle");
+
+    // ---- Styles -----------------------------------------------------------
+    const CSS = `
+        #movie_player .ytp-volume-area {
+            width: auto !important;
+            min-width: 0 !important;
+            flex: 0 1 auto !important;
+            padding-right: 16px !important;
+            transition: none !important;
+        }
+        #movie_player .ytp-volume-area .ytp-volume-panel,
+        #movie_player .ytp-volume-popover { display: none !important; }
+
+        #ytm-volume {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 0 1 var(--ytm-width, 120px);
+            width: var(--ytm-width, 120px);
+            min-width: 0;
+            height: 100%;
+        }
+        #ytm-volume-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1 1 auto;
+            min-width: 24px;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: none;
+            cursor: pointer;
+            --ytm-fill: 0%;
+        }
+        #ytm-volume-slider:focus { outline: none; }
+        #ytm-volume-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+        #ytm-volume-slider::-webkit-slider-runnable-track {
+            height: 4px;
+            border-radius: 2px;
+            background: linear-gradient(to right, #fff var(--ytm-fill), rgba(255,255,255,.25) var(--ytm-fill));
+        }
+        #ytm-volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            margin-top: -5px;
+            border: 0;
+            border-radius: 50%;
+            background: #fff;
+        }
+        #ytm-volume-slider.ytm-thumb-line::-webkit-slider-thumb {
+            width: 4px;
+            height: 18px;
+            margin-top: -7px;
+            border-radius: 2px;
+        }
+        #ytm-volume-slider::-moz-range-track {
+            height: 4px;
+            border-radius: 2px;
+            background: linear-gradient(to right, #fff var(--ytm-fill), rgba(255,255,255,.25) var(--ytm-fill));
+        }
+        #ytm-volume-slider::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+        #ytm-volume-slider.ytm-thumb-line::-moz-range-thumb { width: 4px; height: 18px; border-radius: 2px; }
+
+        #ytm-volume-label {
+            flex: none;
+            min-width: 4ch;
+            color: #fff;
+            font-size: 13px;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+            white-space: nowrap;
+        }
+        #ytm-volume.ytm-muted #ytm-volume-label,
+        #ytm-volume.ytm-muted #ytm-volume-slider { opacity: .5; }
+
+        /* Small players: keep the time readable, shrink the slider first. */
+        #movie_player.ytp-xsmall-width-mode #ytm-volume { gap: 6px; }
+        #movie_player.ytp-xsmall-width-mode .ytp-volume-area { padding-right: 12px !important; }
+        #movie_player.ytp-xsmall-width-mode #ytm-volume-label { font-size: 12px; }
+        #movie_player.ytp-big-mode #ytm-volume-label { font-size: 15px; }
+    `;
+
+    function ensureStyle() {
+        if (document.getElementById("ytm-style")) return;
+        const style = document.createElement("style");
+        style.id = "ytm-style";
+        style.textContent = CSS;
+        (document.head || document.documentElement).appendChild(style);
     }
 
-    async function loadSliderMinWidth() {
-        return new Promise((resolve) => {
-            try {
-                if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                    chrome.storage.local.get([MIN_WIDTH_KEY], (result) => {
-                        if (chrome.runtime && chrome.runtime.lastError) {
-                            resolve(150);
-                            return;
-                        }
-                        let saved = result[MIN_WIDTH_KEY];
-                        if (saved !== undefined && !isNaN(saved)) {
-                            saved = parseInt(saved, 10);
-                        } else {
-                            saved = 150;
-                        }
-                        resolve((!isNaN(saved) && saved >= 150 && saved <= 500) ? saved : 150);
-                    });
-                } else {
-                    let saved = localStorage.getItem(MIN_WIDTH_KEY);
-                    if (saved !== null && !isNaN(saved)) {
-                        saved = parseInt(saved, 10);
-                    } else {
-                        saved = 150;
-                    }
-                    resolve((!isNaN(saved) && saved >= 150 && saved <= 500) ? saved : 150);
-                }
-            } catch (e) {
-                resolve(150);
-            }
-        });
+    // ---- Player helpers ----------------------------------------------------
+    const getPlayer = () => document.getElementById("movie_player");
+    const getVideo = () => getPlayer()?.querySelector("video");
+
+    function readVolume() {
+        const player = getPlayer();
+        if (player && typeof player.getVolume === "function") {
+            return { volume: player.getVolume(), muted: !!player.isMuted?.() };
+        }
+        const video = getVideo();
+        return video ? { volume: Math.round(video.volume * 100), muted: video.muted } : null;
     }
 
-    async function loadSliderThumbStyle() {
-        return new Promise((resolve) => {
-            try {
-                if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                    chrome.storage.local.get([SLIDER_STYLE_KEY], (result) => {
-                        if (chrome.runtime && chrome.runtime.lastError) {
-                            resolve('circle');
-                            return;
-                        }
-                        resolve(result[SLIDER_STYLE_KEY] || 'circle');
-                    });
-                } else {
-                    resolve('circle');
-                }
-            } catch (e) {
-                resolve('circle');
-            }
-        });
+    function setVolume(percent) {
+        const value = Math.min(100, Math.max(0, Math.round(percent)));
+        const player = getPlayer();
+        if (player && typeof player.setVolume === "function") {
+            player.setVolume(value);
+            if (value > 0) player.unMute?.();
+        } else {
+            const video = getVideo();
+            if (!video) return;
+            video.volume = value / 100;
+            video.muted = value === 0;
+        }
+        render();
     }
 
-    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
-        try {
-            chrome.runtime.onMessage.addListener((request) => {
-                try {
-                    if (request.action === 'updateSliderWidth' && typeof request.widthPercent === 'number') {
-                        const area = document.querySelector('.ytp-volume-area');
-                        if (area) area.style.width = `calc(${request.widthPercent}%)`;
-                    }
-                    if (request.action === 'updateSliderMinWidth' && typeof request.minWidthPx === 'number') {
-                        const area = document.querySelector('.ytp-volume-area');
-                        if (area) area.style.minWidth = request.minWidthPx + 'px';
-                    }
-                    if (request.action === 'updateSliderThumbStyle' && typeof request.sliderStyle === 'string') {
-                        updateCustomSliderThumbStyle(request.sliderStyle);
-                    }
-                } catch (e) {
-                    console.warn('onMessage handler error:', e);
-                }
-            });
-        } catch (e) {
-            console.warn('chrome.runtime.onMessage.addListener error:', e);
+    // ---- UI ----------------------------------------------------------------
+    function render() {
+        const root = document.getElementById("ytm-volume");
+        const state = readVolume();
+        if (!root || !state) return;
+        const slider = root.querySelector("#ytm-volume-slider");
+        const label = root.querySelector("#ytm-volume-label");
+        const shown = state.muted ? 0 : state.volume;
+        slider.value = shown;
+        slider.style.setProperty("--ytm-fill", shown + "%");
+        slider.setAttribute("aria-valuetext", state.muted ? "Muted" : shown + "%");
+        label.textContent = shown + "%";
+        root.classList.toggle("ytm-muted", state.muted);
+    }
+
+    function applySettings() {
+        const root = document.getElementById("ytm-volume");
+        if (!root) return;
+        const slider = root.querySelector("#ytm-volume-slider");
+        slider.classList.toggle("ytm-thumb-line", settings[THUMB_KEY] === "line");
+        fit();
+    }
+
+    // Use the chosen width, but give space back when the player is too narrow
+    // for the time display and the right-hand buttons to fit next to it.
+    const GAP = 12;
+    const MIN_FIT = 64;
+    function fit() {
+        const root = document.getElementById("ytm-volume");
+        const player = getPlayer();
+        if (!root || !player) return;
+        root.style.setProperty("--ytm-width", settings[WIDTH_KEY] + "px");
+        const left = player.querySelector(".ytp-left-controls");
+        const right = player.querySelector(".ytp-right-controls");
+        if (!left || !right) return;
+        const lastLeft = [...left.children].reverse().find((el) => el.getBoundingClientRect().width > 0);
+        if (!lastLeft) return;
+        const overflow = lastLeft.getBoundingClientRect().right + GAP - right.getBoundingClientRect().left;
+        if (overflow > 0) {
+            const floor = Math.min(MIN_FIT, settings[WIDTH_KEY]);
+            const width = Math.max(floor, settings[WIDTH_KEY] - Math.ceil(overflow));
+            root.style.setProperty("--ytm-width", width + "px");
         }
     }
 
-    function updateCustomSliderThumbStyle(style) {
-        const slider = document.querySelector('#custom-volume-slider');
-        if (!slider) return;
-        slider.classList.remove('slider-thumb-circle', 'slider-thumb-line', 'slider-thumb-default');
-        if (style === 'circle') slider.classList.add('slider-thumb-circle');
-        else if (style === 'line') slider.classList.add('slider-thumb-line');
-    }
+    function build() {
+        const root = document.createElement("div");
+        root.id = "ytm-volume";
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.id = "ytm-volume-slider";
+        slider.min = "0";
+        slider.max = "100";
+        slider.step = "1";
+        slider.setAttribute("aria-label", "Volume");
+        const label = document.createElement("span");
+        label.id = "ytm-volume-label";
+        root.append(slider, label);
 
-    function isVolumeBarActive() {
-        const area = document.querySelector('.ytp-volume-area');
-        return area ? area.matches(':hover, :focus-within') : false;
-    }
-
-    function saveVolume(volume) {
-        try {
-            const ytObj = sessionStorage.getItem('yt-player-volume');
-            let ytData = { volume: Math.round(volume * 100), muted: false };
-            if (ytObj) {
-                const parsed = JSON.parse(JSON.parse(ytObj).data);
-                ytData = { ...parsed, volume: Math.round(volume * 100), muted: false };
-            }
-            const toStore = JSON.stringify({ data: JSON.stringify(ytData), creation: Date.now() });
-            sessionStorage.setItem('yt-player-volume', toStore);
-            localStorage.setItem('yt-player-volume', toStore);
-        } catch (e) { console.warn(e); }
-    }
-
-    function saveVolumeStored(volume) {
-        const percent = Math.max(1, Math.min(100, Math.round(volume * 100)));
-        sessionStorage.setItem('yt-player-volume-saved', percent.toString());
-    }
-
-    function loadVolume() {
-        try {
-            const ytObj = sessionStorage.getItem('yt-player-volume');
-            if (ytObj) {
-                const parsed = JSON.parse(JSON.parse(ytObj).data);
-                if (typeof parsed.volume === 'number') {
-                    return Math.max(0, Math.min(1, parsed.volume / 100));
-                }
-            }
-        } catch (e) { console.warn(e); }
-        return null;
-    }
-
-    function loadVolumeStored() {
-        try {
-            const saved = sessionStorage.getItem('yt-player-volume-saved');
-            if (saved !== null && !isNaN(Number(saved))) {
-                return Math.max(0, Math.min(1, Number(saved) / 100));
-            }
-        } catch (e) { console.warn(e); }
-        return null;
-    }
-
-    function onKeyDownCapture(e) {
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        slider.addEventListener("input", () => setVolume(Number(slider.value)));
+        // Wheel over the slider: 1% per notch.
+        root.addEventListener("wheel", (e) => {
             e.preventDefault();
-            e.stopImmediatePropagation();
-            return;
+            const state = readVolume();
+            if (state) setVolume((state.muted ? 0 : state.volume) + (e.deltaY < 0 ? STEP : -STEP));
+        }, { passive: false });
+        return root;
+    }
+
+    let boundVideo = null;
+    let observedPlayer = null;
+    let fitQueued = false;
+    const resizeObserver = new ResizeObserver(() => {
+        if (fitQueued) return;
+        fitQueued = true;
+        requestAnimationFrame(() => { fitQueued = false; fit(); });
+    });
+    function inject() {
+        ensureStyle();
+        const player = getPlayer();
+        const area = player?.querySelector(".ytp-volume-area");
+        if (!area) return false;
+        if (!area.querySelector("#ytm-volume")) {
+            document.getElementById("ytm-volume")?.remove();
+            area.appendChild(build());
         }
-        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && isVolumeBarActive()) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            changeVolume(e.key === 'ArrowRight' ? STEP : -STEP);
+        applySettings();
+        const video = getVideo();
+        if (player && player !== observedPlayer) {
+            resizeObserver.disconnect();
+            resizeObserver.observe(player);
+            observedPlayer = player;
         }
-    }
-    window.addEventListener('keydown', onKeyDownCapture, { capture: true });
-    document.addEventListener('keydown', onKeyDownCapture, { capture: true });
-
-    function changeVolume(delta) {
-        const video = document.querySelector('video');
-        if (!video) return;
-        const newVol = Math.min(1, Math.max(0, +(video.volume + delta).toFixed(2)));
-        saveVolume(newVol);
-        saveVolumeStored(newVol);
-        applyVolume(newVol);
-    }
-
-    function applyVolume(volume) {
-        const video = document.querySelector('video');
-        if (!video) return;
-        video.volume = volume;
-        video.dispatchEvent(new Event('volumechange'));
-        updateCustomSlider();
-    }
-
-    function setCustomSliderCSS(val) {
-        const slider = document.querySelector('#custom-volume-slider');
-        if (slider) {
-            slider.style.setProperty('--custom-slider-val', `${val * 100}%`);
+        if (video && video !== boundVideo) {
+            boundVideo?.removeEventListener("volumechange", render);
+            video.addEventListener("volumechange", render);
+            boundVideo = video;
         }
+        render();
+        return true;
     }
 
-    function updateCustomSlider() {
-        const slider = document.querySelector('#custom-volume-slider');
-        const video = document.querySelector('video');
-        if (slider && video) {
-            slider.value = video.volume;
-            setCustomSliderCSS(video.volume);
-            const label = document.querySelector('#custom-volume-label');
-            if (label) {
-                label.textContent = Math.round(video.volume * 100) + '%';
-            }
-        }
+    // ---- Keyboard: arrows change volume by 1% while the player is in use ---
+    function isTyping(el) {
+        return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) && el.id !== "ytm-volume-slider";
     }
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        if (e.ctrlKey || e.altKey || e.metaKey || isTyping(document.activeElement)) return;
+        const player = getPlayer();
+        const inPlayer = player && (player.contains(document.activeElement) || player.matches(":hover"));
+        if (!inPlayer) return;
+        const state = readVolume();
+        if (!state) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setVolume((state.muted ? 0 : state.volume) + (e.key === "ArrowUp" ? STEP : -STEP));
+    }, { capture: true });
 
-    async function injectCustomVolumeSlider() {
-        document.querySelector('#custom-volume-wrapper')?.remove();
-        const area = document.querySelector('.ytp-volume-area');
-        if (!area) return;
-        const widthPercent = await loadSliderWidth();
-        const minWidthPx = await loadSliderMinWidth();
-        const sliderStyle = await loadSliderThumbStyle();
-        area.style.width = `calc(${widthPercent}%)`;
-        area.style.minWidth = minWidthPx + 'px';
-        const wrapper = document.createElement('div');
-        wrapper.id = 'custom-volume-wrapper';
-        wrapper.style.display = 'flex';
-        wrapper.style.alignItems = 'center';
-        wrapper.style.width = '100%';
-        wrapper.style.minWidth = '100px';
-        const slider = document.createElement('input');
-        slider.type = 'range';
-        slider.id = 'custom-volume-slider';
-        slider.min = 0;
-        slider.max = 1;
-        slider.step = 0.01;
-        slider.style.width = '100%';
-        slider.style.marginRight = '6px';
-        slider.classList.remove('slider-thumb-circle', 'slider-thumb-line', 'slider-thumb-default');
-        if (sliderStyle === 'circle') slider.classList.add('slider-thumb-circle');
-        else if (sliderStyle === 'line') slider.classList.add('slider-thumb-line');
-        const label = document.createElement('div');
-        label.id = 'custom-volume-label';
-        label.style.color = 'white';
-        label.style.fontSize = '12px';
-        label.style.width = '30px';
-        label.style.minWidth = '30px';
-        label.style.textAlign = 'right';
-        wrapper.appendChild(slider);
-        wrapper.appendChild(label);
-        area.appendChild(wrapper);
-        const muteBtn = document.querySelector('.ytp-mute-button');
-        if (muteBtn) {
-            muteBtn.addEventListener('click', () => {
-                const stored = loadVolumeStored();
-                if (stored !== null) {
-                    slider.value = stored;
-                    applyVolume(stored);
-                    saveVolume(stored);
-                }
-            });
-        }
-        const video = document.querySelector('video');
-        if (video) {
-            slider.value = video.volume;
-            setCustomSliderCSS(video.volume);
-            label.textContent = Math.round(video.volume * 100) + '%';
-            slider.addEventListener('input', () => {
-                const vol = parseFloat(slider.value);
-                setCustomSliderCSS(vol);
-                saveVolume(vol);
-                saveVolumeStored(vol);
-                applyVolume(vol);
-            });
-            const val = (slider.value - slider.min) / (slider.max - slider.min);
-            slider.style.background = `linear-gradient(to right, #ffffff 0%, #ffffff ${val * 100}%, #333333 ${val * 100}%, #333333 100%)`;
-            video.removeEventListener('volumechange', updateCustomSlider);
-            video.addEventListener('volumechange', updateCustomSlider);
-        }
+    // ---- Settings (written to <html> by settings.js) --------------------------
+    function readSettings() {
+        const ds = document.documentElement.dataset;
+        if (ds.ytmWidth !== undefined) settings[WIDTH_KEY] = clampWidth(ds.ytmWidth);
+        if (ds.ytmThumb !== undefined) settings[THUMB_KEY] = cleanThumb(ds.ytmThumb);
+        applySettings();
     }
+    readSettings();
+    new MutationObserver(readSettings).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-ytm-width", "data-ytm-thumb"],
+    });
 
-    function hideDefaultVolumeUI() {
-        const style = document.createElement('style');
-        style.id = 'custom-volume-hide-style';
-        style.textContent = `
-            .ytp-time-contents {
-                margin-left: 40px !important;
-            }
-            .ytp-volume-panel, .ytp-volume-slider, .ytp-volume-slider-handle { display: none !important; }
-            .ytp-mute-button { min-width: 48px !important; }
-            #custom-volume-slider {
-                -webkit-appearance: none !important;
-                -moz-appearance: none !important;
-                appearance: none !important;
-                flex: 1;
-                margin-right: 8px;
-                width: 100%;
-                min-width: 100px;
-                transition: width 0.2s ease;
-                --custom-slider-val: 100%;
-                position: relative;
-                z-index: 1;
-                padding-top: 14px;
-                padding-bottom: 14px;
-                box-sizing: content-box;
-                background: none !important;
-            }
-            #custom-volume-slider:focus { outline: none; }
-            #custom-volume-slider::-webkit-slider-runnable-track {
-                background: linear-gradient(to right, #ffffff 0%, #ffffff var(--custom-slider-val, 50%), #333333 var(--custom-slider-val, 50%), #333333 100%) !important;
-                height: 4px;
-            }
-            #custom-volume-slider::-webkit-slider-thumb {
-                -webkit-appearance: none !important;
-                background-color: #fff !important;
-            }
-            #custom-volume-slider.slider-thumb-circle::-webkit-slider-thumb {
-                border-radius: 50% !important;
-                border: none !important;
-                width: 16px !important;
-                height: 16px !important;
-                transform: translateY(-5px) !important;
-            }
-            #custom-volume-slider.slider-thumb-line::-webkit-slider-thumb {
-                border-radius: 2px !important;
-                margin-top: -7px !important;
-                border: none !important;
-                width: 4px !important;
-                height: 22px !important;
-                box-shadow: none !important;
-                transform: translateY(-1px) !important;
-            }
-            #custom-volume-slider::-moz-range-track {
-                background: linear-gradient(to right, #ffffff 0%, #ffffff var(--custom-slider-val, 50%), #333333 var(--custom-slider-val, 50%), #333333 100%) !important;
-                height: 4px;
-                border-radius: 2px;
-            }
-            #custom-volume-slider.slider-thumb-circle::-moz-range-thumb {
-                background-color: #fff !important;
-                border-radius: 50% !important;
-                border: none !important;
-                width: 16px !important;
-                height: 16px !important;
-            }
-            #custom-volume-slider.slider-thumb-line::-moz-range-thumb {
-                background-color: #fff !important;
-                border-radius: 2px !important;
-                border: none !important;
-                width: 4px !important;
-                height: 22px !important;
-            }
-            #custom-volume-slider::-ms-fill-lower { background: #ffffff !important; }
-            #custom-volume-slider::-ms-fill-upper { background: #333333 !important; }
-            #custom-volume-slider.slider-thumb-circle::-ms-thumb {
-                background-color: #fff !important;
-                border-radius: 50% !important;
-                border: none !important;
-                width: 16px !important;
-                height: 16px !important;
-            }
-            #custom-volume-slider.slider-thumb-line::-ms-thumb {
-                background-color: #fff !important;
-                border-radius: 2px !important;
-                border: none !important;
-                width: 4px !important;
-                height: 22px !important;
-            }
-            #custom-volume-slider { --custom-slider-val: 100%; }
-            .ytp-chapter-container {
-                max-width: fit-content !important;
-            }
-        `;
-        document.head.appendChild(style);
-    }
-
-    function fixMouseVolumeDrag() {
-        const range = document.querySelector('.ytp-volume-slider input[type="range"]');
-        if (range) {
-            range.addEventListener('input', () => {
-                const video = document.querySelector('video');
-                if (!video) return;
-                video.volume = Math.round(video.volume * 100) / 100;
-                saveVolume(video.volume);
-            });
-        }
-    }
-
-    function forceVolumeFromSaved() {
-        const stored = loadVolumeStored();
-        if (stored !== null) {
-            const video = document.querySelector('video');
-            if (video) {
-                video.volume = stored;
-                video.dispatchEvent(new Event('volumechange'));
-            }
-            const slider = document.querySelector('#custom-volume-slider');
-            if (slider) slider.value = stored;
-            const label = document.querySelector('#custom-volume-label');
-            if (label) label.textContent = Math.round(stored * 100) + '%';
-            const range = document.querySelector('.ytp-volume-slider input[type="range"]');
-            if (range) range.value = stored;
-        }
-    }
-    setInterval(forceVolumeFromSaved, 60000);
-
-    function enforceSavedVolumeOnChange() {
-        const video = document.querySelector('video');
-        if (video) {
-            video.addEventListener('volumechange', () => {
-                const stored = loadVolumeStored();
-                if (stored !== null && Math.abs(video.volume - stored) > 0.01) {
-                    video.volume = stored;
-                    const slider = document.querySelector('#custom-volume-slider');
-                    if (slider) slider.value = stored;
-                    const label = document.querySelector('#custom-volume-label');
-                    if (label) label.textContent = Math.round(stored * 100) + '%';
-                    const range = document.querySelector('.ytp-volume-slider input[type="range"]');
-                    if (range) range.value = stored;
-                }
-            });
-        }
-    }
-
-    async function init() {
-        hideDefaultVolumeUI();
-        await injectCustomVolumeSlider();
-        fixMouseVolumeDrag();
-        enforceSavedVolumeOnChange();
-        const saved = loadVolume();
-        if (saved !== null) {
-            const player = document.querySelector('#movie_player');
-            if (player && typeof player.setVolume === 'function') {
-                player.setVolume(Math.round(saved * 100));
-            }
-            applyVolume(saved);
-        }
-    }
-
-    window.addEventListener('yt-navigate-finish', () => setTimeout(init, 500));
-    init();
+    // ---- Lifecycle: YouTube is a single-page app that rebuilds the player ----
+    let tries = 0;
+    const retry = setInterval(() => {
+        if (inject() || ++tries > 60) clearInterval(retry);
+    }, 500);
+    document.addEventListener("yt-navigate-finish", () => setTimeout(inject, 300));
+    // The player sometimes re-renders its controls; re-attach if we were dropped.
+    let queued = false;
+    new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => {
+            queued = false;
+            const area = getPlayer()?.querySelector(".ytp-volume-area");
+            if (area && !area.querySelector("#ytm-volume")) inject();
+        });
+    }).observe(document.documentElement, { childList: true, subtree: true });
 })();

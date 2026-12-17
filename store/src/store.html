@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>YouTube Manager – store assets</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+.frame { position: relative; overflow: hidden; background: #0f0f0f; }
+h1 { margin: 0; font-size: 44px; line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; }
+.sub { margin: 12px 0 0; font-size: 20px; line-height: 1.45; color: #aaaaaa; }
+.label { font-size: 15px; font-weight: 600; color: #aaaaaa; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+.label b { color: #fff; font-weight: 600; }
+.tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: #272727; color: #aaa; }
+.tag.new { background: #fff; color: #0f0f0f; }
+.crop { position: relative; overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255,255,255,0.08); }
+.crop img { position: absolute; display: block; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const CAP = "../cap/";
+// Crop a region of a 1440x900 capture (CSS px), shown `w` pixels wide.
+function crop(file, x, y, w0, h0, w, extra = "", base = 1440) {
+    const s = w / w0;
+    return `<div class="crop" style="width:${w}px;height:${Math.round(h0 * s)}px;${extra}">
+      <img src="${CAP}${file}.png" style="width:${base * s}px;left:${-x * s}px;top:${-y * s}px"></div>`;
+}
+// Player controls row (below the progress bar), same box in every capture.
+const CTRL = [16, 576, 996, 51];
+const controls = (f, w, extra) => crop(f, CTRL[0], CTRL[1], CTRL[2], CTRL[3], w, extra);
+
+const pages = {
+    icon: (s) => `<img src="icon.png" style="display:block;width:${s}px;height:${s}px">`,
+    storeicon: () => `<div style="width:128px;height:128px;padding:16px"><img src="icon.png" style="display:block;width:96px;height:96px"></div>`,
+
+    // 1. The real thing, nothing added.
+    s1: () => `<div class="frame" style="width:1280px;height:800px"><img src="${CAP}with2x.png" style="width:1280px;height:800px;display:block"></div>`,
+
+    // 2. Before / after Glass / after Classic, same video, same moment.
+    s2: () => {
+        const row = (f, tag, cls, text, mt) => `<div style="margin-top:${mt}px"><div class="label"><span class="tag ${cls}">${tag}</span><span>${text}</span></div>
+            ${controls(f, 1184)}</div>`;
+        return `<div class="frame" style="width:1280px;height:800px;padding:140px 48px 0">
+          <h1>See the exact volume.</h1>
+          <p class="sub">Always there, right in the player.</p>
+          ${row("without2x", "BEFORE", "", "Just a speaker icon", 52)}
+          ${row("with2x", "AFTER", "new", "<b>Glass</b>", 40)}
+          ${row("classic2x", "AFTER", "new", "<b>Classic</b>", 40)}
+        </div>`;
+    },
+
+    // 3. Glass vs Classic, settings menu open.
+    s3: () => {
+        const col = (f, tag, cls, text) => `<div><div class="label"><span class="tag ${cls}">${tag}</span><span>${text}</span></div>
+            ${crop(f, 496, 252, 516, 375, 568)}</div>`;
+        return `<div class="frame" style="width:1280px;height:800px;padding:72px 48px 0">
+          <h1>Glass or Classic.</h1>
+          <p class="sub">Frosted or solid. Readable on any video.</p>
+          <div style="margin-top:40px;display:grid;grid-template-columns:568px 568px;gap:48px">
+            ${col("glassmenu2x", "GLASS", "new", "Frosted, default")}
+            ${col("classicmenu2x", "CLASSIC", "new", "Solid")}
+          </div>
+        </div>`;
+    },
+
+    // 4. Popup: style, width, handle.
+    s4: () => `<div class="frame" style="width:1280px;height:800px">
+      <div style="position:absolute;left:64px;top:170px;width:560px">
+        <h1>Make it yours.</h1>
+        <p class="sub">Style, width and handle, with a live preview.</p>
+        <div style="margin-top:40px;padding-top:32px;border-top:1px solid #272727">
+          <div style="font-size:24px;font-weight:700">1% steps</div>
+          <p class="sub" style="margin-top:8px">Arrow keys or the mouse wheel. Typing is never affected.</p>
+        </div>
+      </div>
+      <img src="${CAP}popup2x.png" style="position:absolute;right:120px;top:100px;width:360px;border-radius:14px;box-shadow:0 0 0 1px rgba(255,255,255,0.1),0 30px 80px rgba(0,0,0,0.6)">
+    </div>`,
+
+    // Promo tiles: the real player full-bleed, text on a fade at the left.
+    promo: () => `<div class="frame" style="width:440px;height:280px">
+      <div style="position:absolute;inset:0">${crop("with2x", 16, 388, 378, 240, 440, "border-radius:0;box-shadow:none")}</div>
+      <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,15,15,.9) 0%,rgba(15,15,15,.55) 45%,rgba(15,15,15,0) 70%)"></div>
+      <div style="position:absolute;left:22px;top:20px;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600">
+        <img src="icon.png" style="width:28px;height:28px">YouTube Manager</div>
+      <div style="position:absolute;left:22px;top:62px;font-size:30px;font-weight:700;letter-spacing:-0.01em">See the exact volume.</div>
+    </div>`,
+
+    marquee: () => `<div class="frame" style="width:1400px;height:560px">
+      <div style="position:absolute;right:56px;top:56px">${crop("with2x", 16, 236, 718, 392, 820, "border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,0.08),0 30px 80px rgba(0,0,0,0.6)")}</div>
+      <div style="position:absolute;left:64px;top:160px">
+        <div style="display:flex;align-items:center;gap:14px;font-size:20px;font-weight:600"><img src="icon.png" style="width:44px;height:44px">YouTube Manager</div>
+        <h1 style="font-size:56px;margin-top:28px">Know exactly<br>how loud it is.</h1>
+      </div>
+    </div>`,
+};
+const p = q.get("p") || "s1";
+const m = /^icon(\d+)$/.exec(p);
+document.getElementById("root").innerHTML = m ? pages.icon(+m[1]) : pages[p]();
+</script>
+</body>
+</html>
